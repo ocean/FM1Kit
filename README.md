@@ -1,6 +1,8 @@
 # FM1Kit
 
 [![CI](https://github.com/ocean/FM1Kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ocean/FM1Kit/actions/workflows/ci.yml)
+[![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Focean%2FFM1Kit%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ocean/FM1Kit)
+[![Platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Focean%2FFM1Kit%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/ocean/FM1Kit)
 
 A Swift package for installing firmware on the [M-VAVE FM-1](https://www.m-vave.com) over
 USB-MIDI, from iOS and macOS.
@@ -12,9 +14,10 @@ install how to switch away from that firmware later, and on a Mac works with the
 when the firmware won't start.
 
 > [!NOTE]
-> FM-SWITCH, an iPhone and iPad app built on FM1Kit, has installed and switched firmware for
-> several hundred TestFlight testers since October 2026. The Mac-only flash tools, in download
-> mode and through the FM-1 Transporter, have been tested on one FM-1 so far.
+> FM-SWITCH, an app built on FM1Kit, has installed and switched firmware for several hundred
+> TestFlight testers on iPhone and iPad since October 2026, and has been released for the Mac
+> since November. The Mac-only flash tools, in download mode and through the FM-1 Transporter,
+> have been tested on one FM-1 so far.
 > [HARDWARE_TESTING.md](HARDWARE_TESTING.md) records what was tested, and reports from other
 > FM-1s are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)). FM1Kit isn't affiliated with
 > M-VAVE, and installing custom firmware is at your own risk.
@@ -51,6 +54,7 @@ print(package.product, package.sha256)
 
 // Check what installing it would do. Switching to a different firmware can erase the
 // FM-1's projects and samples, so it needs confirming once they're backed up.
+// CoreMIDITransport is created on the main actor; elsewhere, create it with `await`.
 let updater = FM1Updater(transport: try CoreMIDITransport(clientName: "My App"))
 let check = try await updater.check(package)
 let confirmed = check.kind != .switchingFirmware || askToSwitch(from: check.device)
@@ -106,8 +110,10 @@ updater does.
 
 Some firmwares keep samples or other data in a resource region of the flash. A package that
 carries them gets them written by its update loader, and in download mode by FM1Kit too. When
-the loader leaves them out, the install asks the new firmware to write them, and reports
-`resourcesNotWritten` if it can't. For resources published beside the package as
+the loader leaves fm1-base's resources out, the install asks the new firmware to write them, and
+reports `resourcesNotWritten` if it can't. Resources in another form, such as Melodee's
+(`carriesOtherResources`), only the loader writes. Melodee's loader can leave them out, and
+installing the package again writes them. For resources published beside the package as
 `NAME-res.bin`, as LOOM-8's are from 0.12, `writeResources(_:progress:)` sends them to the
 firmware once it's running.
 
@@ -194,6 +200,8 @@ doesn't include; pass that instead ([RECOVERY.md](RECOVERY.md) says where to get
 | `LeavingGuide` | How to switch away from a firmware later, worked out before it's installed |
 | `FM1Capability`, `FM1BuildID` | What M-VAVE's open firmware reports, and the build ID it's armed with |
 | `OpenFirmwareBackup`, `OpenFirmwareProject` | A backup of open firmware's projects and samples, and its project files |
+| `ResourceRegion` | A firmware's resources (samples and other data), from a `NAME-res.bin` file or a package |
+| `FlashComparison` | Two packages or flash backups compared part by part |
 | `BootloaderInstaller`, `BootloaderImage` | m-bootloader's installer package, and the bootloader it carries |
 | `InstallProgress`, `FM1Advice`, `FM1DeviceSummary` | One progress bar, plain advice for any error, and the connected FM-1 in plain terms |
 | `FlashSession`, `FlashBackup` (FM1Rescue, macOS) | Download mode: the flash loader, and whole-flash backups |
@@ -214,6 +222,7 @@ which changes the project open firmware shows while it reads.
 
 ```sh
 swift run fm1probe ports                 # list MIDI ports and which would be probed
+swift run fm1probe devices               # list every FM-1 that answers, numbered for --device
 swift run fm1probe identify --repeat 20  # ask the connected FM-1 what it's running, 20 times
 swift run fm1probe monitor 30            # name each SysEx message the FM-1 sends for 30 s (--log FILE, --hex)
 swift run fm1probe replay LOG.csv        # print a --log file, naming each message (--all for every read)
@@ -236,6 +245,7 @@ swift run fm1probe transporter check     # start the flash loader through the FM
 swift run fm1probe transporter backup FOLDER  # back up through the Transporter
 swift run fm1probe transporter install FILE.fwsc FOLDER  # install through it (restore BACKUP.bin FOLDER to put a backup back)
 swift run fm1probe flash-image FILE.fwsc BACKUP.bin IMAGE.bin  # a flash image for the Transporter's web app
+swift run fm1probe licences              # the licences of code and files fm1probe contains
 ```
 
 `fm1probe simulate FILE.fwsc` tests an updater of your own, or M-UPGRADE, without risking an

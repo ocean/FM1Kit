@@ -40,6 +40,7 @@ firmwares) can erase its projects and samples, so the updater won't do it unless
 ``FM1Updater/check(_:buildID:)`` says what an install would do without changing the device:
 
 ```swift
+// CoreMIDITransport is created on the main actor; elsewhere, create it with `await`.
 let updater = FM1Updater(transport: try CoreMIDITransport(clientName: "My App"))
 let check = try await updater.check(package)
 switch check.kind {
@@ -242,8 +243,10 @@ needs nothing more: its update loader writes them after the firmware. fm1-base's
 them out without failing the install, such as while an older build's projects are still to move,
 so ``FM1Updater/install(_:options:events:)`` then asks the new firmware for them. If it can't
 write them, the install still finishes, after ``UpdateEvent/resourcesNotWritten(_:)``: tell the
-person their samples are missing until the resources are written. Others publish them beside the
-package as `NAME-res.bin`, as LOOM-8 does from 0.12. Once the firmware is running,
+person their samples are missing until the resources are written. Melodee's packages carry
+resources in another form (``FwscPackage/carriesOtherResources``), which only their update loader
+writes; it can leave them out, and installing the package again writes them. Others publish
+them beside the package as `NAME-res.bin`, as LOOM-8 does from 0.12. Once the firmware is running,
 ``FM1Updater/writeResources(_:progress:)`` sends that file, or a package's resources, to it:
 
 ```swift

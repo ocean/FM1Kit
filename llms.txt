@@ -17,3 +17,4 @@ Part of Drew Robinson's FM-1 projects (https://fm-1.drewr.dev/). Latest release:
 - [Hardware testing](https://raw.githubusercontent.com/ocean/FM1Kit/main/HARDWARE_TESTING.md): the plan for checking FM1Kit on a real FM-1, and the results so far
 - [Contributing](https://raw.githubusercontent.com/ocean/FM1Kit/main/CONTRIBUTING.md): reporting hardware results and contributing changes
 - [Source](https://github.com/ocean/FM1Kit)
+- [Swift Package Index](https://swiftpackageindex.com/ocean/FM1Kit): compatibility and versions
