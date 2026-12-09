@@ -2,7 +2,7 @@
 
 > A Swift package for installing firmware on the M-VAVE FM-1 over USB-MIDI, from iOS and macOS. MIT licence, latest release 0.8.0, not affiliated with M-VAVE.
 
-Part of Drew Robinson's FM-1 projects: https://fm-1.drewr.dev/ (see /llms-full.txt there for the others). Source, DocC documentation and changelog: https://github.com/ocean/FM1Kit
+Part of Drew Robinson's FM-1 projects: https://fm-1.drewr.dev/ (see /llms-full.txt there for the others). Source, DocC documentation and changelog: https://github.com/ocean/FM1Kit. Swift Package Index: https://swiftpackageindex.com/ocean/FM1Kit
 
 ## What it does
 
@@ -10,7 +10,7 @@ FM1Kit speaks the FM-1's firmware update protocol. It reads `.fwsc` firmware pac
 
 It sticks to the device. Finding and downloading firmwares is left to the app using it (FM-SWITCH does that: https://fm-1.drewr.dev/fm-switch/).
 
-Tested on one FM-1 so far, from a Mac: installing M-VAVE's official V15, Felucca 1.6.1, Estampie 0.1 and M-VAVE's open firmware V12, switching between them, pulling the cable part-way through writing and resuming, restoring V15's factory voices, backing up open firmware, installing m-bootloader, and backing up, restoring and writing the whole flash in download mode.
+Tested on one FM-1 so far, from a Mac: installing M-VAVE's official V15, Felucca 1.6.1, Estampie 0.1 and M-VAVE's open firmware V12, switching between them, pulling the cable part-way through writing and resuming, restoring V15's factory voices, backing up open firmware, installing m-bootloader, and backing up, restoring and writing the whole flash in download mode. FM-SWITCH, an app built on FM1Kit, has installed and switched firmware for several hundred TestFlight testers on iPhone and iPad since October 2026, and has been released for the Mac since November.
 
 ## Requirements
 
@@ -40,6 +40,7 @@ print(package.product, package.sha256)
 
 // Check what installing it would do. Switching to a different firmware can erase the
 // FM-1's projects and samples, so it needs confirming once they're backed up.
+// CoreMIDITransport is created on the main actor; elsewhere, create it with `await`.
 let updater = FM1Updater(transport: try CoreMIDITransport(clientName: "My App"))
 let check = try await updater.check(package)
 let confirmed = check.kind != .switchingFirmware || askToSwitch(from: check.device)
@@ -72,7 +73,7 @@ Installing V15 over custom firmware can leave a voice bank holding the old firmw
 
 ## Writing a firmware's resources
 
-Some fm1-base firmwares keep samples or other data in a resource region of the flash: a 32-byte `RES1` header (payload length, CRC-32, header CRC-32, written last) then the payload. A package can carry it as a part of type 101 that names its flash address (`FwscPackage.resources`); the update loader writes it after the firmware, and `FlashPlan.installing` writes it in download mode when that flash is blank past any resources already there, or after erasing saved data. Melodee's packages carry one in another form, which only its loader writes (`FwscPackage.carriesOtherResources`); `otherResourcesRange(in:)` finds them in a flash image, so a download-mode plan says when erasing saved data clears them and skips the reinstall step when the FM-1 already holds them. fm1-base's loader can leave them out without failing the install, so `install` then asks the new firmware for them, and reports `UpdateEvent.resourcesNotWritten` if it can't write them; the install still finishes. For resources published beside the package as `NAME-res.bin` (LOOM-8 from 0.12), `FM1Updater.writeResources(_:progress:)` sends them over USB-MIDI to the firmware once it's running; it takes only its own build's.
+Some fm1-base firmwares keep samples or other data in a resource region of the flash: a 32-byte `RES1` header (payload length, CRC-32, header CRC-32, written last) then the payload. A package can carry it as a part of type 101 that names its flash address (`FwscPackage.resources`); the update loader writes it after the firmware, and `FlashPlan.installing` writes it in download mode when that flash is blank past any resources already there, or after erasing saved data. Melodee's packages carry one in another form, which only its loader writes (`FwscPackage.carriesOtherResources`); the loader can leave them out, and installing the package again writes them. `otherResourcesRange(in:)` finds them in a flash image, so a download-mode plan says when erasing saved data clears them and skips the reinstall step when the FM-1 already holds them. fm1-base's loader can leave them out without failing the install, so `install` then asks the new firmware for them, and reports `UpdateEvent.resourcesNotWritten` if it can't write them; the install still finishes. For resources published beside the package as `NAME-res.bin` (LOOM-8 from 0.12), `FM1Updater.writeResources(_:progress:)` sends them over USB-MIDI to the firmware once it's running; it takes only its own build's.
 
 ## Backing up open firmware
 
@@ -109,9 +110,13 @@ The package's second library uses the chip's USB download mode, which works even
 - `FM1UpdateError` (enum): why an install, resume or backup stopped, with a description for each.
 - `FM1Capability`, `FM1BuildID` (structs): what M-VAVE's open firmware reports, and the build ID it's armed with before an update.
 - `OpenFirmwareBackup`, `OpenFirmwareProject` (structs): a backup of open firmware's projects and samples, and its `.fm1` project files.
+- `PackageCheck` (struct): problems in a package before it's installed, for firmware developers and apps (`fm1probe check`).
+- `LeavingGuide` (struct): how to switch away from a firmware later, worked out before it's installed.
+- `ResourceRegion` (struct): a firmware's resources (samples and other data) in fm1-base's `RES1` format, from a `NAME-res.bin` file or a package's part of type 101.
+- `FlashComparison` (struct): two packages or flash backups compared part by part (`fm1probe diff`).
 - `BootloaderInstaller`, `BootloaderImage` (structs): m-bootloader's installer package, and the bootloader it carries (or a `.boot` file).
 - `InstallProgress`, `FM1Advice`, `FM1DeviceSummary` (structs): one progress bar, plain advice for any error, and the connected FM-1 in plain terms.
-- `CoreMIDITransport` (class): CoreMIDI connections to real devices.
+- `CoreMIDITransport` (class): CoreMIDI connections to real devices. Its initialiser is `@MainActor`, so the CoreMIDI client is created on the main thread; code off the main actor creates it with `await`.
 - `SimulatedFM1` (class): a software FM-1 that speaks the update protocol and open firmware's project library, for the iOS Simulator and tests.
 - `CoreMIDIVirtualDevice` (class): publishes a `SimulatedFM1` (or any `MIDITransport`) as virtual CoreMIDI ports, recreating them as it restarts, so other apps can update it.
 
@@ -121,10 +126,11 @@ Before installing, FM1Kit makes sure exactly one FM-1 answers, and won't reinsta
 
 ## fm1probe
 
-A Mac command-line tool for checking a setup and watching an install closely. Only `install`, `install-bootloader`, `restore-voices` and `write-resources` write to the device, and `backup` changes which project open firmware shows while it reads; each asks you to type YES first:
+A Mac command-line tool for checking a setup, inspecting packages and watching an install closely. Every command that writes to the FM-1 asks you to type YES first, and so does `backup`, which changes which project open firmware shows while it reads:
 
 ```sh
 swift run fm1probe ports                 # list MIDI ports and which would be probed
+swift run fm1probe devices               # list every FM-1 that answers, numbered for --device
 swift run fm1probe identify --repeat 20  # ask the connected FM-1 what it's running, 20 times
 swift run fm1probe monitor 30            # name each SysEx message the FM-1 sends for 30 s (--log FILE, --hex)
 swift run fm1probe replay LOG.csv        # print a --log file, naming each message (--all for every read)
@@ -132,7 +138,7 @@ swift run fm1probe watch 60              # show ports as devices come and go
 swift run fm1probe inspect FILE.fwsc     # show a package's identity, size and checksum, or a .bin backup's firmware
 swift run fm1probe check FILE.fwsc       # pre-release report on a package (PackageCheck); exits 1 on failures
 swift run fm1probe diff FIRST SECOND     # compare two packages or two .bin backups part by part (FlashComparison)
-swift run fm1probe simulate FILE.fwsc     # simulated FM-1 on a virtual MIDI port that checks an updater against FILE.fwsc
+swift run fm1probe simulate FILE.fwsc    # simulated FM-1 on a virtual MIDI port that checks an updater against FILE.fwsc
 # devices, identify, inspect, check and diff take --json: one object, "format" such as "fm1probe-check-1"
 swift run fm1probe install FILE.fwsc     # install a firmware (--resume, --simulated, --log FILE, --build-id HEX)
 swift run fm1probe restore-voices FM-1.fwsc  # rewrite V15's voice banks with its factory voices
@@ -151,6 +157,7 @@ swift run fm1probe transporter install FILE.fwsc FOLDER  # save, confirm with YE
 # transporter also takes restore BACKUP.bin FOLDER, status, start, --port PATH, --wait SECONDS, --simulated BACKUP.bin,
 # and --loader wl82loader.bin for Transporter firmware v0.1.0, which takes only that loader
 # the flash- commands take --wait SECONDS to catch an FM-1 that only passes through download mode
+swift run fm1probe licences              # the licences of code and files fm1probe contains
 ```
 
 ## What an install looks like
