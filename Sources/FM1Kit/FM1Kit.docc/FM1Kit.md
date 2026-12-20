@@ -49,6 +49,8 @@ FM1Kit isn't affiliated with M-VAVE, and installing custom firmware is at your o
 
 - ``OpenFirmwareBackup``
 - ``OpenFirmwareProject``
+- ``FlashBackup``
+- ``MIDIModeInfo``
 
 ### Checking and comparing packages
 

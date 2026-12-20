@@ -5,6 +5,17 @@ All notable changes to FM1Kit are recorded here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- `FM1Updater.backUpInMIDIMode(progress:)` backs up the whole flash through m-bootloader's MIDI
+  mode, on iOS as well as macOS: hold PLAY while switching the FM-1 on and choose MIDI MODE. It
+  asks what's answering first and reads only from m-bootloader, checks each 64 KB against the
+  chip's CRC-32, reading a block again if they differ, and writes nothing. `midiModeInfo()`
+  reports what MIDI mode says (`MIDIModeInfo`), and `restartFromMIDIMode()` starts the firmware
+  afterwards. `fm1probe midi-backup FOLDER` runs it, and `SimulatedFM1` simulates MIDI mode.
+  Written to m-bootloader 2.4's and 3.0's specification, and tried on hardware with 2.4 in stage
+  AB: the backup matched download mode's byte for byte.
+
 ### Changed
 
 - `FlashBackup` and `FirmwareFiles` are in FM1Kit now, not FM1Rescue, so iOS apps can save and

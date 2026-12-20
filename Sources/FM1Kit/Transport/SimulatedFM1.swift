@@ -88,6 +88,20 @@ public final class SimulatedFM1: MIDITransport, Sendable {
         public var reportsFlashChipOnlyWhenAsked = false
         /// The m-bootloader version installed at first, or `nil` for M-VAVE's bootloader.
         public var bootloaderVersion: String?
+        /// Start in m-bootloader's MIDI mode, as after holding PLAY at power-on and choosing
+        /// MIDI MODE; m-bootloader is then ``bootloaderVersion``, or 3.0 when that's `nil`.
+        public var startsInMIDIMode = false
+        /// The flash MIDI mode reads from, 1 MB; a pattern when `nil`.
+        public var midiModeFlash: [UInt8]?
+        /// What MIDI mode reports itself as.
+        public var midiModeKind = MIDIModeInfo.Kind.bootloader
+        /// The flash chip's unique ID MIDI mode reports.
+        public var midiModeUniqueID: [UInt8] = [0xE4, 0x60, 0x58, 0x74, 0x13, 0x2C, 0x41, 0x2E]
+        /// Spoil this many of the reads MIDI mode answers from each address, as a bad cable
+        /// might, so its block's CRC-32 doesn't match until it's read again.
+        public var midiModeSpoilsReadsAt: [Int: Int] = [:]
+        /// Stop answering MIDI mode's reads after this many, as if the cable were pulled.
+        public var midiModeStopsAnsweringAfter: Int?
         /// Compare a package's boot area with the FM-1's before staging it, as firmwares with
         /// Felucca's original update check (AMB-1, HYP-1, DUB-1) do: while m-bootloader is
         /// installed, the first block differs, so the package is refused.
@@ -121,6 +135,7 @@ public final class SimulatedFM1: MIDITransport, Sendable {
     enum Mode: Equatable {
         case firmware(FM1Identity)
         case loader
+        case midiMode
         case offline
     }
 
@@ -147,6 +162,12 @@ public final class SimulatedFM1: MIDITransport, Sendable {
         var resources: [UInt8]?
         /// The resources the running firmware's build takes.
         var buildResources: ResourceRegion?
+        /// The flash MIDI mode reads from.
+        var flash: [UInt8] = []
+        /// MIDI mode's reads answered so far.
+        var midiModeReads = 0
+        /// How many reads from each address have been spoilt.
+        var spoiltReads: [Int: Int] = [:]
     }
 
     /// The name of the simulated device's only port.
@@ -169,13 +190,16 @@ public final class SimulatedFM1: MIDITransport, Sendable {
     /// A simulated FM-1, switched on.
     public init(options: Options = Options()) {
         self.options = options
-        let mode: Mode = options.startsInRecoveryMode ? .loader : .firmware(options.installedIdentity)
+        let mode: Mode =
+            options.startsInMIDIMode
+            ? .midiMode : options.startsInRecoveryMode ? .loader : .firmware(options.installedIdentity)
         let voices =
             options.initialVoices
             ?? (0..<FwscPackage.factoryVoicesLength).map { UInt8(truncatingIfNeeded: $0 &* 7) }
         let library = LibraryState(workspace: options.workspace, currentSlot: options.currentSlot)
         var initial = State(mode: mode, buildID: options.installedBuildID, voices: voices, library: library)
-        initial.bootloaderVersion = options.bootloaderVersion
+        initial.bootloaderVersion = options.bootloaderVersion ?? (options.startsInMIDIMode ? "3.0-cd3eecf" : nil)
+        initial.flash = options.midiModeFlash ?? Self.patternFlash
         initial.buildResources = options.buildResources
         state = OSAllocatedUnfairLock(initialState: initial)
     }
@@ -216,6 +240,7 @@ public final class SimulatedFM1: MIDITransport, Sendable {
             // After open firmware is armed, its loader names the build it was armed with.
             state.withLock { $0.armedBuildID }.flatMap { FM1Identity(text: "ota-FM1C_\($0.hex.prefix(16))") }
                 ?? Self.loaderIdentity
+        case .midiMode: MIDIModeMessage.identity
         case .offline: nil
         }
     }
@@ -231,6 +256,8 @@ public final class SimulatedFM1: MIDITransport, Sendable {
     func handle(_ sysex: [UInt8], from connection: SimulatedConnection) {
         if sysex == FM1Message.handshakeQuery || sysex == FM1Message.fullIdentityQuery {
             answerHandshake(asksForFullIdentity: sysex == FM1Message.fullIdentityQuery, on: connection)
+        } else if state.withLock({ $0.mode }) == .midiMode {
+            handleMIDIMode(sysex, from: connection)
         } else if sysex == FM1Message.upgradeCommand {
             if currentIdentity?.isOpenFirmware == true, state.withLock({ $0.armedBuildID }) == nil {
                 log("Open firmware ignores the upgrade command until it's armed.")

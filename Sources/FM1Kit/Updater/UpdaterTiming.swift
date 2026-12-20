@@ -49,6 +49,10 @@ public struct UpdaterTiming: Sendable, Hashable {
     public var resourceIdleLimit: Duration = .seconds(10)
     /// How long to wait for each reply from open firmware's project library before asking again.
     public var libraryReplyWait: Duration = .seconds(1)
+    /// How long to wait for each read from m-bootloader's MIDI mode before asking again.
+    public var midiModeReadWait: Duration = .seconds(1)
+    /// How long to wait for m-bootloader's MIDI mode to work out a CRC-32 of 64 KB.
+    public var midiModeChecksumWait: Duration = .seconds(5)
     /// Handshake attempts per port.
     public var handshakeAttempts = 2
     /// How long to wait for the whole identity after a reply that may be shortened or carried no

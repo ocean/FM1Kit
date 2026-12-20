@@ -86,6 +86,14 @@ let usage = """
                --wait SECONDS                  wait for the FM-1 to appear in download mode and
                                                catch it, for one whose firmware crashes at start-up
                                                and only passes through it
+           fm1probe midi-backup FOLDER [options]
+                                               read the whole flash of an FM-1 in m-bootloader's MIDI
+                                               mode (hold PLAY while switching on, choose MIDI MODE)
+                                               and save it as flash-backup does; nothing is written
+               --simulated                     read a simulated FM-1 instead
+               --restart                       restart the FM-1 into its firmware afterwards
+               --log FILE                      write every message to and from the device to a new
+                                               CSV file
            fm1probe flash-restore BACKUP.bin FOLDER [options]
                                                put a full flash backup back on an FM-1 in download
                                                mode; another FM-1's keeps this one's factory data

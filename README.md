@@ -120,13 +120,19 @@ firmware once it's running.
 Before switching away from M-VAVE's open firmware, `backUpOpenFirmware(progress:)` reads its 16
 project slots, the project being edited and its sample bank, and `OpenFirmwareBackup.write(to:)`
 saves them as the `.fm1` and `.fm1s` files M-VAVE's workbench restores. No other firmware has a
-known way to read its data back.
+known way to read its data back over USB-MIDI, but a whole-flash backup keeps it, as below.
 
 From V15, `installBootloader(_:fromAnyFirmware:events:)` installs
 [m-bootloader](https://github.com/jvitkauskas/m-bootloader) from its `fm1-uboot.fwsc` package
 and keeps the firmware. m-bootloader adds a recovery menu (hold PLAY while switching on) and the
 chip's USB download mode (hold REC). FM1Kit can't read the bootloader back over USB-MIDI, so the
 FM-1's screen confirms it. Installing V15 later puts M-VAVE's bootloader back.
+
+With m-bootloader installed, `backUpInMIDIMode(progress:)` reads the whole flash over USB-MIDI, on
+iOS as well as macOS: hold PLAY while switching the FM-1 on and choose MIDI MODE from the menu.
+Each 64 KB is checked against the chip's own CRC-32, nothing is written, and `FlashBackup.write(to:)`
+saves it as M-Flasher does. `midiModeInfo()` says whether an FM-1 in MIDI mode is connected, and
+`restartFromMIDIMode()` starts its firmware afterwards.
 
 For apps aimed at everyone, `InstallProgress` folds an install's events into one bar that never
 goes backwards, `FM1Advice` turns any error into a headline, whether the FM-1 is still fine and
@@ -204,7 +210,8 @@ doesn't include; pass that instead ([RECOVERY.md](RECOVERY.md) says where to get
 | `FlashComparison` | Two packages or flash backups compared part by part |
 | `BootloaderInstaller`, `BootloaderImage` | m-bootloader's installer package, and the bootloader it carries |
 | `InstallProgress`, `FM1Advice`, `FM1DeviceSummary` | One progress bar, plain advice for any error, and the connected FM-1 in plain terms |
-| `FlashSession`, `FlashBackup` (FM1Rescue, macOS) | Download mode: the flash loader, and whole-flash backups |
+| `FlashBackup`, `MIDIModeInfo` | A whole-flash backup, read in download mode or through m-bootloader's MIDI mode |
+| `FlashSession` (FM1Rescue, macOS) | Download mode: the flash loader |
 | `FlashPlan` (FM1Rescue, macOS) | A checked change to the flash: restoring a backup, or installing a bootloader or a firmware |
 | `USBDownloadModeConnection`, `SimulatedDownloadMode` (FM1Rescue, macOS) | Download mode over USB (needs root), and in software |
 | `Transporter`, `SerialTransporterLink`, `SimulatedTransporter` (FM1Rescue, macOS) | The FM-1 Transporter, over its serial port and in software |
@@ -237,6 +244,7 @@ swift run fm1probe write-resources FILE  # write a firmware's resources from its
 swift run fm1probe backup FOLDER         # save open firmware's projects and sample bank to a new folder
 swift run fm1probe install-bootloader fm1-uboot.fwsc  # install m-bootloader from V15
 swift run fm1probe download-mode         # ask V15 or Felucca to restart into download mode
+swift run fm1probe midi-backup FOLDER    # read the whole flash in m-bootloader's MIDI mode (--restart)
 sudo .build/debug/fm1probe flash-backup FOLDER  # read the whole flash in download mode (after swift build)
 sudo .build/debug/fm1probe flash-restore BACKUP.bin FOLDER     # put a backup back, saving the flash to FOLDER first
 sudo .build/debug/fm1probe flash-bootloader fm1-uboot.boot FOLDER  # install m-bootloader (or M-VAVE's, from FM-1.fwsc)
@@ -287,7 +295,8 @@ installed, holding REC while switching on starts it, and holding PLAY opens the 
 which also opens by itself when the firmware fails its checksum. Without m-bootloader, V15 and
 firmwares on Felucca's platform restart into download mode when asked
 (`FM1Updater.enterDownloadMode()`). FM1Rescue and [M-Flasher](https://github.com/jvitkauskas/m-flasher)
-both back up, restore and write the flash in download mode. iPhones and iPads can't use it.
+both back up, restore and write the flash in download mode. iPhones and iPads can't use it, but
+they can back up the flash through m-bootloader's MIDI mode.
 
 An FM-1 that shows nothing on USB, not even download mode, needs the chip's boot ROM:
 [RECOVERY.md](RECOVERY.md) walks through reaching it with the FM-1 Transporter.
