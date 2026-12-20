@@ -5,6 +5,15 @@ All notable changes to FM1Kit are recorded here. The project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `BootloaderInstaller` reads m-bootloader's installer packages from 2.3 on, whose installer is
+  packed behind a small unpacker, so `fm1probe inspect` and `install-bootloader` said 2.4's
+  `fm1-uboot.fwsc` didn't install m-bootloader. It now finds 2.4's bootloader inside it, byte for
+  byte the release's `fm1-uboot.boot`, and installs it from V15 in simulation. 2.4 fits the boot
+  area over V15's, V16's and m-bootloader 2.1's bootloaders; 2.2 and 2.3 still don't. Installed
+  from V15 on hardware in stage AB.
+
 ## [0.8.0] - 2026-11-16
 
 ### Added

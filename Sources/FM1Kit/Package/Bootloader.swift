@@ -120,7 +120,9 @@ public struct BootloaderInstaller: Sendable {
         guard !package.isFirmware else { throw .notAnInstaller }
         let stream = package.logicalImage[package.container.loader.range]
         guard let code = StagedUpdater.decode(stream) else { throw .damaged }
-        guard let bootloader = Self.findBootloader(in: code) else { throw .noBootloader }
+        // From m-bootloader 2.3, the updater unpacks the installer before running it.
+        let unpacked = { PackedCode.firstUnpacked(in: code).flatMap(Self.findBootloader) }
+        guard let bootloader = Self.findBootloader(in: code) ?? unpacked() else { throw .noBootloader }
         guard bootloader.board == BootloaderImage.fm1Board else { throw .otherBoard(bootloader.board) }
         self.package = package
         self.bootloader = bootloader

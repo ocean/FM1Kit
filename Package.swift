@@ -31,7 +31,13 @@ let package = Package(
             linkerSettings: [.linkedFramework("IOUSBHost", .when(platforms: [.macOS]))]
         ),
         .executableTarget(name: "fm1probe", dependencies: ["FM1Kit", "FM1Rescue"], swiftSettings: strictSettings),
-        .testTarget(name: "FM1KitTests", dependencies: ["FM1Kit"], swiftSettings: strictSettings),
+        .testTarget(
+            name: "FM1KitTests",
+            dependencies: ["FM1Kit"],
+            exclude: ["Fixtures/NOTICE.md"],
+            resources: [.copy("Fixtures/m-bootloader-2.4-fm1-uboot.fwsc")],
+            swiftSettings: strictSettings
+        ),
         .testTarget(name: "FM1RescueTests", dependencies: ["FM1Rescue", "FM1Kit"], swiftSettings: strictSettings),
     ],
     swiftLanguageModes: [.v6]
