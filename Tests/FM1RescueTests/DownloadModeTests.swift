@@ -1,7 +1,7 @@
-@_spi(Testing) import FM1Kit
 import Foundation
 import Testing
 
+@_spi(Testing) @testable import FM1Kit
 @testable import FM1Rescue
 
 /// Download mode against the simulated chip, and the command layouts m-bootloader's

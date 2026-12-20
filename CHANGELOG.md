@@ -5,6 +5,12 @@ All notable changes to FM1Kit are recorded here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- `FlashBackup` and `FirmwareFiles` are in FM1Kit now, not FM1Rescue, so iOS apps can save and
+  read whole-flash backups. Reading a file that isn't 1 MB throws `FlashBackupError.wrongSize`
+  instead of `DownloadModeError.unexpectedFlashSize`.
+
 ### Fixed
 
 - `BootloaderInstaller` reads m-bootloader's installer packages from 2.3 on, whose installer is

@@ -1,9 +1,7 @@
-#if os(macOS)
-import FM1Kit
 import Foundation
 
 // The app area's layout and the per-block cipher follow M-Flasher's `formats.rs` (MIT License,
-// Copyright (c) 2026 Julius Vitkauskas; see Resources/NOTICE.md).
+// Copyright (c) 2026 Julius Vitkauskas; see Sources/FM1Rescue/Resources/NOTICE.md).
 
 /// Whether the firmware's files in a flash backup are whole, as m-bootloader's menu reports them.
 public enum FirmwareFiles: Sendable, Hashable {
@@ -150,7 +148,7 @@ extension FlashBackup {
     static let sectorLength = 0x1000
 
     /// An entry in the app area's file table.
-    typealias TableEntry = ApplicationArea.Entry
+    package typealias TableEntry = ApplicationArea.Entry
 
     /// The backup's app area.
     var applicationArea: ApplicationArea {
@@ -158,7 +156,7 @@ extension FlashBackup {
     }
 
     /// The app area's file table: its files (such as `app.bin`) and the regions it declares.
-    func applicationTable() -> [TableEntry] {
+    package func applicationTable() -> [TableEntry] {
         applicationArea.table()
     }
 
@@ -169,7 +167,7 @@ extension FlashBackup {
 
     func isWhole(_ file: TableEntry) -> Bool {
         Self.applicationArea + file.address + file.length <= bytes.count
-            && ChipChecksum.crc16(applicationBytes(at: file.address, count: file.length)) == file.dataCRC
+            && FirmwareContainer.crc16(applicationBytes(at: file.address, count: file.length)) == file.dataCRC
     }
 
     /// Whether any sector the file covers is erased, as an interrupted write leaves it.
@@ -202,8 +200,7 @@ extension FlashBackup {
         return found.sorted()
     }
 
-    static func littleEndian(_ bytes: [UInt8], at offset: Int, byteCount: Int) -> Int {
+    package static func littleEndian(_ bytes: [UInt8], at offset: Int, byteCount: Int) -> Int {
         (0..<byteCount).reduce(0) { $0 | Int(bytes[offset + $1]) << (8 * $1) }
     }
 }
-#endif

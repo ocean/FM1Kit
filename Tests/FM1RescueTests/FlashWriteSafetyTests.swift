@@ -179,7 +179,7 @@ struct FlashWriteSafetyTests {
         #expect(read.chipKey == 0x980F)
         let short = folder.appending(path: "short.bin")
         try Data(count: 1000).write(to: short)
-        #expect(throws: DownloadModeError.unexpectedFlashSize(1000)) { try FlashBackup(contentsOf: short) }
+        #expect(throws: FlashBackupError.wrongSize(1000)) { try FlashBackup(contentsOf: short) }
         let unknown = SampleFlash.backup(SampleFlash.flash(), uniqueID: nil)
         let files = try unknown.write(to: folder)
         #expect(try FlashBackup(contentsOf: files.flash).uniqueID == nil)

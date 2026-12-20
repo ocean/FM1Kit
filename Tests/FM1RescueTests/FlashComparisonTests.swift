@@ -1,8 +1,6 @@
 @_spi(Testing) import FM1Kit
 import Testing
 
-@testable import FM1Rescue
-
 /// Comparing two flash backups, or two packages' images, part by part.
 struct FlashComparisonTests {
     private func part(_ name: String, in comparison: FlashComparison) throws -> FlashComparison.Part {
