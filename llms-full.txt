@@ -10,7 +10,7 @@ FM1Kit speaks the FM-1's firmware update protocol. It reads `.fwsc` firmware pac
 
 It sticks to the device. Finding and downloading firmwares is left to the app using it (FM-SWITCH does that: https://fm-1.drewr.dev/fm-switch/).
 
-Tested on one FM-1 so far, from a Mac: installing M-VAVE's official V15, Felucca 1.6.1, Estampie 0.1 and M-VAVE's open firmware V12, switching between them, pulling the cable part-way through writing and resuming, restoring V15's factory voices, backing up open firmware, installing m-bootloader, and backing up, restoring and writing the whole flash in download mode. FM-SWITCH, an app built on FM1Kit, has installed and switched firmware for several hundred TestFlight testers on iPhone and iPad since October 2026, and has been released for the Mac since November.
+FM-SWITCH, an app built on FM1Kit, has installed and switched firmware for several hundred TestFlight testers on iPhone and iPad since October 2026, and has been released for the Mac since November. The Mac-only flash tools, in download mode and through the FM-1 Transporter, have been tested on one FM-1 so far. Tested from a Mac: installing M-VAVE's official V15, Felucca 1.6.1, Estampie 0.1 and M-VAVE's open firmware V12, switching between them, pulling the cable part-way through writing and resuming, restoring V15's factory voices, backing up open firmware, installing m-bootloader, and backing up, restoring and writing the whole flash in download mode.
 
 ## Requirements
 
