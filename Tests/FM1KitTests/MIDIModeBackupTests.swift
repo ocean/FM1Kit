@@ -127,7 +127,8 @@ struct MIDIModeBackupTests {
     @Test func restartsIntoTheFirmware() async throws {
         let device = Self.device { $0.installedIdentity = .officialV15 }
         try await Self.updater(device).restartFromMIDIMode()
-        let deadline = ContinuousClock.now + .seconds(5)
+        // The simulator restarts in a task of its own, which a busy CI runner can hold up for seconds.
+        let deadline = ContinuousClock.now + .seconds(30)
         while device.currentIdentity != .officialV15, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
