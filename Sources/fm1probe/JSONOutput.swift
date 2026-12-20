@@ -1,5 +1,4 @@
 import FM1Kit
-import FM1Rescue
 import Foundation
 
 // `--json` output for scripts and CI: one JSON object on standard output, with a `format` naming
@@ -231,7 +230,7 @@ extension InspectJSON.Package {
 }
 
 extension InspectJSON.FlashBackup {
-    init(_ backup: FM1Rescue.FlashBackup) {
+    init(_ backup: FM1Kit.FlashBackup) {
         let firmware = backup.firmware
         self.init(
             size: backup.bytes.count,

@@ -1,4 +1,5 @@
 #if os(macOS)
+import FM1Kit
 import Foundation
 
 /// A software FM-1 in the chip's download mode, for tests and previews: its ROM takes the flash

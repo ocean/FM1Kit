@@ -101,6 +101,13 @@ func runCommand() async throws {
             isSimulated: arguments.contains("--simulated"),
             traces: arguments.contains("--trace"))
 
+    case "midi-backup" where arguments.count >= 2:
+        try await backUpInMIDIMode(
+            folderPath: arguments[1],
+            isSimulated: arguments.contains("--simulated"),
+            restarts: arguments.contains("--restart"),
+            logPath: option("--log"))
+
     case "flash-restore", "flash-bootloader", "flash-install":
         try writeFlash(arguments)
 

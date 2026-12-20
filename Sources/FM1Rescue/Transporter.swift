@@ -1,5 +1,5 @@
 #if os(macOS)
-import FM1Kit
+public import FM1Kit
 import Foundation
 
 /// The FM-1 Transporter: an RP2040 board wired to the FM-1's USB lines that reaches the chip's

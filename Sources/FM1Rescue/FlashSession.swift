@@ -25,14 +25,14 @@ public final class FlashSession {
     public let uniqueID: String?
 
     /// The FM-1's flash size.
-    public static let flashSize = 0x10_0000
+    public static let flashSize = FlashBackup.flashSize
     /// The JEDEC IDs of the FM-1's flash chips.
     ///
     /// The first units have a Puya P25Q80, and those sold since autumn 2026 a UC25HQ80. Both are
     /// 1 MB and take the same commands; the SMK-37's chip differs.
     static let fm1FlashIDs: Set<UInt32> = [FM1FlashChip.p25q80, FM1FlashChip.uc25hq80]
     /// The chip key M-VAVE's FM-1s use.
-    public static let expectedChipKey: UInt16 = 0x980F
+    public static let expectedChipKey = FlashBackup.usualChipKey
 
     let connection: any DownloadModeConnection
     /// Bytes per read command.

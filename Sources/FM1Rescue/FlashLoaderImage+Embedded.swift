@@ -201,6 +201,9 @@ public enum ThirdPartyNotices {
         file table and cipher as M-Flasher's `formats.rs` (in the same repository) does, ported to
         Swift. `FlashPlan.swift`, `FlashPlan+Firmware.swift` and `FlashSession+Write.swift` port
         M-Flasher's planning and writing (`ops.rs`, `jl.rs` and `formats.rs`).
+        FM1Kit's `PackedCode.swift` unpacks m-bootloader's installers from 2.3 on as m-bootloader's
+        `src/upkr.c` and `tools/pack_stage1.py` do, ported to Swift; its Upkr decoder follows upkr's
+        c_unpacker (public domain, Dennis Ranke).
 
         MIT License, Copyright (c) 2026 Julius Vitkauskas:
 

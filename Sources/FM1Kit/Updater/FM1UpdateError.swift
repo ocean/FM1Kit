@@ -54,6 +54,18 @@ public enum FM1UpdateError: Error, Hashable, LocalizedError {
     case backupRefused(code: Int)
     /// The FM-1's open firmware stopped answering during a backup.
     case backupStalled
+    /// No FM-1 in m-bootloader's MIDI mode answers.
+    case midiModeNotFound
+    /// A device answers as MIDI mode does, but doesn't say it's m-bootloader, so nothing is read.
+    case notMIDIMode(device: String)
+    /// m-bootloader reports a flash of this size, not the FM-1's 1 MB.
+    case midiModeUnexpectedFlash(capacity: Int)
+    /// m-bootloader's MIDI mode refused a read.
+    case midiModeRefused(address: Int)
+    /// m-bootloader's MIDI mode stopped answering after this many bytes of the flash.
+    case midiModeStalled(bytesRead: Int)
+    /// Reads of part of the flash kept disagreeing with the chip's own CRC-32 of it.
+    case midiModeReadsDiffer(address: Int)
     /// The device and the package are for different hardware.
     case modelMismatch(device: String, package: String)
     /// The package brings an installer rather than firmware, so it can't be installed as one;
@@ -203,6 +215,35 @@ public enum FM1UpdateError: Error, Hashable, LocalizedError {
             The FM-1 stopped answering during the backup. Reconnect it and try again. If it's \
             showing a different project, load yours again: its saved slots haven't changed, but \
             unsaved changes may be lost.
+            """
+        case .midiModeNotFound:
+            """
+            No FM-1 in MIDI mode answers. Hold PLAY while switching the FM-1 on, choose MIDI MODE \
+            from the menu, then try again. If no menu opens, m-bootloader isn't installed.
+            """
+        case .notMIDIMode(let device):
+            """
+            Something answers as \(device), as m-bootloader's MIDI mode does, but it doesn't say \
+            it's m-bootloader, so nothing was read.
+            """
+        case .midiModeUnexpectedFlash(let capacity):
+            "The FM-1 reports \(capacity) bytes of flash, not 1 MB, so it wasn't read."
+        case .midiModeRefused(let address):
+            """
+            m-bootloader refused to read the flash at \(String(format: "0x%05X", address)). \
+            Nothing was changed on the FM-1.
+            """
+        case .midiModeStalled(let read):
+            """
+            The FM-1 stopped answering after \(read / 1024) KB, so no backup was saved. A key \
+            press leaves MIDI mode: if the FM-1 shows its menu, choose MIDI MODE again, then try \
+            again. Nothing was changed on the FM-1.
+            """
+        case .midiModeReadsDiffer(let address):
+            """
+            Reads of the flash from \(String(format: "0x%05X", address)) kept disagreeing with \
+            the FM-1's own checksum, so the USB connection is unreliable and no backup was saved. \
+            Try another cable or port, without a hub.
             """
         case .modelMismatch(let device, let package):
             "The device is \(device) but the package is for \(package)."

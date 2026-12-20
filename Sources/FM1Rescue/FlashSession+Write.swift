@@ -1,4 +1,5 @@
 #if os(macOS)
+import FM1Kit
 
 // Writing follows M-Flasher's `ops.rs` and `jl.rs` (MIT License, Copyright (c) 2026 Julius
 // Vitkauskas; see Resources/NOTICE.md) and m-bootloader's specification (§10).

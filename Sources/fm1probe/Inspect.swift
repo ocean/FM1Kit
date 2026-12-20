@@ -1,5 +1,4 @@
 import FM1Kit
-import FM1Rescue
 import Foundation
 
 /// Shows what a package holds, which m-bootloader a `.boot` file holds, or what a flash backup

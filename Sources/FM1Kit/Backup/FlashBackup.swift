@@ -1,9 +1,7 @@
-#if os(macOS)
-public import FM1Kit
 public import Foundation
 
-/// The whole of an FM-1's flash, read in download mode: its bootloader, firmware, settings,
-/// sounds and the unit's own factory data.
+/// The whole of an FM-1's flash, read in download mode or through m-bootloader's MIDI mode: its
+/// bootloader, firmware, settings, sounds and the unit's own factory data.
 ///
 /// It's saved as M-Flasher saves backups (a raw 1 MB `.bin` and a `.json` describing it), so
 /// either tool can restore it. A backup holds the unit's own factory data, so it's for putting
@@ -17,8 +15,9 @@ public struct FlashBackup: Sendable, Hashable {
     public let chipKey: UInt16
     /// The flash chip's JEDEC ID.
     public let flashID: UInt32
-    /// The flash loader that read it: m-bootloader's loader's version, such as `1.3`, or a
-    /// description of another loader, such as the FM-1 Transporter's.
+    /// What read it: m-bootloader's flash loader's version, such as `1.3`, or a description of
+    /// another reader, such as the FM-1 Transporter's loader or `m-bootloader 3.0-cd3eecf's MIDI
+    /// mode`.
     public let loaderVersion: String
     /// When it was read.
     public let date: Date
@@ -29,12 +28,12 @@ public struct FlashBackup: Sendable, Hashable {
     /// Without a `.json`, the chip key is taken to be the FM-1's usual one and the unit is unknown.
     ///
     /// - Parameter url: The `.bin` file.
-    /// - Throws: ``DownloadModeError/unexpectedFlashSize(_:)`` when the file isn't 1 MB, or any
-    ///   error reading it.
+    /// - Throws: ``FlashBackupError/wrongSize(_:)`` when the file isn't 1 MB, or any error reading
+    ///   it.
     public init(contentsOf url: URL) throws {
         let flash = try [UInt8](Data(contentsOf: url))
-        guard flash.count == FlashSession.flashSize else {
-            throw DownloadModeError.unexpectedFlashSize(flash.count)
+        guard flash.count == Self.flashSize else {
+            throw FlashBackupError.wrongSize(flash.count)
         }
         let descriptionURL = url.deletingPathExtension().appendingPathExtension("json")
         let fields =
@@ -47,14 +46,21 @@ public struct FlashBackup: Sendable, Hashable {
         self.init(
             bytes: flash,
             uniqueID: (fields["unit id"] as? String).flatMap { $0 == "–" ? nil : $0 },
-            chipKey: hex("chip key").map { UInt16(truncatingIfNeeded: $0) } ?? FlashSession.expectedChipKey,
+            chipKey: hex("chip key").map { UInt16(truncatingIfNeeded: $0) } ?? Self.usualChipKey,
             flashID: hex("flash") ?? 0,
             loaderVersion: (fields["loader"] as? String) ?? "",
             date: attributes?[.modificationDate] as? Date ?? Date()
         )
     }
 
-    init(bytes: [UInt8], uniqueID: String?, chipKey: UInt16, flashID: UInt32, loaderVersion: String, date: Date) {
+    /// The FM-1's flash size: 1 MB.
+    public static let flashSize = 0x10_0000
+    /// The chip key every FM-1 seen so far has.
+    public static let usualChipKey: UInt16 = 0x980F
+
+    package init(
+        bytes: [UInt8], uniqueID: String?, chipKey: UInt16, flashID: UInt32, loaderVersion: String, date: Date
+    ) {
         self.bytes = bytes
         self.uniqueID = uniqueID
         self.chipKey = chipKey
@@ -78,13 +84,13 @@ public struct FlashBackup: Sendable, Hashable {
     public var sha256: String { FwscPackage.sha256Hex(bytes) }
 
     /// Where the bootloader's container is stored.
-    static let bootloaderOffset = 0xA0
+    package static let bootloaderOffset = 0xA0
     /// The end of the boot area.
     static let bootAreaLength = 0x4000
 
     /// Reads the bootloader's container from the boot area: its 16-byte header and its code are
     /// each enciphered on their own.
-    static func storedBootloader(in flash: [UInt8]) -> [UInt8]? {
+    package static func storedBootloader(in flash: [UInt8]) -> [UInt8]? {
         let start = bootloaderOffset
         guard flash.count >= bootAreaLength else { return nil }
         let header = decipher(flash[start..<(start + 16)])
@@ -93,11 +99,11 @@ public struct FlashBackup: Sendable, Hashable {
         guard header[0] == 1, header[1] == 0, length > 0, end <= bootAreaLength else { return nil }
         let container = header + decipher(flash[(start + 16)..<end])
         let expected = UInt16(header[14]) | UInt16(header[15]) << 8
-        return ChipChecksum.crc16(header[0..<14]) == expected ? container : nil
+        return FirmwareContainer.crc16(header[0..<14]) == expected ? container : nil
     }
 
     /// JieLi's ENC cipher, its own inverse; the boot area uses key `0xFFFF`.
-    static func decipher(_ bytes: ArraySlice<UInt8>, key start: UInt16 = 0xFFFF) -> [UInt8] {
+    package static func decipher(_ bytes: ArraySlice<UInt8>, key start: UInt16 = 0xFFFF) -> [UInt8] {
         var key = start
         return bytes.map { byte in
             defer { key = key & 0x8000 == 0 ? key << 1 : (key << 1) ^ 0x1021 }
@@ -165,35 +171,6 @@ public struct FlashBackup: Sendable, Hashable {
     }
 }
 
-extension FlashSession {
-    /// Reads the whole flash twice and checks both reads against each other and against the
-    /// chip's own CRC-32 of the flash, so a backup is never saved from a bad read.
-    ///
-    /// Nothing is written to the FM-1. Reading takes a few seconds on most USB ports.
-    ///
-    /// - Parameter progress: Called with the share read so far (0 to 1).
-    /// - Returns: The backup, ready to ``FlashBackup/write(to:)``.
-    /// - Throws: ``DownloadModeError/readsDiffer`` when the reads don't match, or another
-    ///   ``DownloadModeError`` when the device stops answering.
-    public func backUp(progress: (Double) -> Void = { _ in }) throws(DownloadModeError) -> FlashBackup {
-        let size = Self.flashSize
-        progress(0)
-        let first = try read(0..<size) { progress(Double($0) / Double(size * 2)) }
-        let second = try read(0..<size) { progress(0.5 + Double($0) / Double(size * 2)) }
-        let checksum = try crc32(of: 0..<size)
-        guard first == second, ChipChecksum.crc32(first) == checksum else { throw .readsDiffer }
-        progress(1)
-        return FlashBackup(
-            bytes: first,
-            uniqueID: uniqueID,
-            chipKey: chipKey,
-            flashID: flashID,
-            loaderVersion: loaderVersion,
-            date: Date()
-        )
-    }
-}
-
 extension FlashBackup {
     /// Compares this backup with another, part by part: boot area, app table, files, the regions
     /// either firmware declares, the data every firmware keeps from `0xFC000`, the factory data
@@ -205,4 +182,17 @@ extension FlashBackup {
         FlashComparison((bytes, chipKey), (other.bytes, other.chipKey))
     }
 }
-#endif
+
+/// Why a saved flash backup can't be read.
+public enum FlashBackupError: Error, Hashable, LocalizedError {
+    /// The file holds this many bytes, not the FM-1's 1 MB.
+    case wrongSize(Int)
+
+    /// What went wrong, in words suitable for a log or an alert.
+    public var errorDescription: String? {
+        switch self {
+        case .wrongSize(let size):
+            "The file holds \(size) bytes, not the 1 MB of an FM-1's flash, so it isn't a flash backup."
+        }
+    }
+}
