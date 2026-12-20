@@ -591,6 +591,27 @@ didn't find the saved settings: back up in download mode and look for `X0X0` at 
 If a firmware doesn't start, hold REC while switching on and `flash-restore` AA1's backup;
 failing that, `transporter restore` it.
 
+## Stage AB: m-bootloader 2.4 and backups through its MIDI mode
+
+m-bootloader 2.4's installer is packed behind a small unpacker, which FM1Kit now reads, and its
+MIDI mode (hold PLAY while switching on, choose MIDI MODE) answers reads of the whole flash.
+`midi-backup` asks what's answering first and reads only from m-bootloader. Start on V15 with
+2.4's release files in `.artifacts/tmp/mbl-v2.4/release` (check them against `SHA256SUMS`),
+and keep everything in `.artifacts/tmp/mb/`.
+
+| Step | Command | What to look for |
+|---|---|---|
+| AB1 | `.build/debug/fm1probe identify` | V15 (`FM-1_015`). |
+| AB2 | Hold REC while switching on, then `sudo .build/debug/fm1probe flash-backup .artifacts/tmp/mb/before` | A backup to come back to. Switch off and on. |
+| AB3 | `.build/debug/fm1probe midi-backup .artifacts/tmp/mb/none --log .artifacts/tmp/mb/none.csv`, with V15 running | "No FM-1 in MIDI mode answers". The log holds only handshakes and V15's identity: no `0x23` or `0x24`, as stock firmware's command one bit from `0x23` erases a sector. |
+| AB4 | `.build/debug/fm1probe install-bootloader .artifacts/tmp/mbl-v2.4/release/fm1-uboot.fwsc` | INSTALLED on screen, V15 back. Holding PLAY while switching on shows `2.4-395e6cc` and MIDI MODE. |
+| AB5 | Hold REC while switching on, then `sudo .build/debug/fm1probe flash-backup .artifacts/tmp/mb/after`, and `diff` it with AB2's | m-bootloader 2.4-395e6cc; only the boot area differs, apart from V15's settings in VM. |
+| AB6 | Choose MIDI MODE, then `.build/debug/fm1probe midi-backup .artifacts/tmp/mb/m1 --log .artifacts/tmp/mb/m1.csv` | m-bootloader 2.4's MIDI mode, chip key `0x980F`, 1024 KB, the unit ID; about 16–20 s, every 64 KB matching the chip's CRC-32; the same SHA-256 as AB5's backup. |
+| AB7 | Choose MIDI MODE, then `.build/debug/fm1probe midi-backup .artifacts/tmp/mb/m2 --restart` | The same SHA-256, and V15 starts by itself. |
+| AB8 | In MIDI mode, a backup stopped with Ctrl-C at about 30%, then another; then one with the cable pulled at about 30% | The second backup finishes without switching off and on. The pulled cable stops it with how far it got, saving nothing, and V15 starts after switching off and on. |
+
+If a firmware doesn't start, hold REC while switching on and `flash-restore` AB2's backup.
+
 ## What to report
 
 For each stage: the commands' output, the FM-1's firmware before and after, the host (Mac
@@ -1262,3 +1283,22 @@ Melodee's releases.
   among its sectors) without saying so before the prompt; the step to install again comes only
   after writing. Nothing was written.
 - **AA16 passed:** V15 restored (166 sectors, 10.6 s), with all its sounds.
+
+### 2026-12-20: stage AB, m-bootloader 2.4 and backups through its MIDI mode
+
+Mac15,6, macOS 27.2.1. The same FM-1 (flash `0x856014`, unit ID `4150353835313708`) on V15,
+with m-bootloader 1.2 at the start.
+
+- **AB1 passed:** V15. A release build from before 0.8.0 said "no answer", as it asks only once.
+- **AB2 passed:** backed up with m-bootloader 1.2 (SHA-256 `83c35d3a…`).
+- **AB3 passed:** refused. The log holds three handshakes, the first unanswered, and V15's two
+  identity replies, and nothing else.
+- **AB4 passed:** the installer staged in about 1 s, and V15 was back after 6.4 s.
+- **AB5 passed:** m-bootloader 2.4-395e6cc and V15's files whole (SHA-256 `b6471c2f…`). The
+  whole boot area changed, with the clock settings now in its last 96 bytes, and 28 KB of VM.
+- **AB6 passed:** read in 20.4 s, every 64 KB matching, with the same SHA-256 as AB5's and the
+  same unit ID. The log holds 2 info requests, 2,048 reads of 512 bytes and 16 CRC checks, with
+  no block read twice.
+- **AB7 passed:** 19.7 s, the same SHA-256, and V15 restarted.
+- **AB8 passed:** after Ctrl-C, the next backup finished in 20.0 s with the same SHA-256. With the
+  cable pulled, it stopped after 357 KB, saving nothing, and V15 started after switching off and on.
